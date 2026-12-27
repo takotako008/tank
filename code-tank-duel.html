@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>コード戦車デュエル</title>
+<style>
+body{margin:0;padding:24px 16px;background:#fafafa;color:#111;font-family:"Helvetica Neue",Arial,"Hiragino Sans",sans-serif}
+main{max-width:900px;margin:auto}
+h1{margin:0 0 16px;font-size:1.25rem;border-bottom:2px solid #111;padding-bottom:10px}
+.two{display:flex;gap:16px;flex-wrap:wrap}
+.two>div{flex:1;min-width:280px}
+textarea{width:100%;height:130px;box-sizing:border-box;margin-top:6px;border:1px solid #ccc;border-radius:2px;padding:10px;font:12px/1.5 monospace;background:#fff;color:#111}
+button,select{font:inherit;font-size:.9rem;padding:8px 18px;margin:12px 4px 12px 0;border:1px solid #111;border-radius:2px;background:#fff;color:#111;cursor:pointer}
+#one{background:#111;color:#fff}
+label{font-size:.8rem}
+#info{font-weight:bold;min-height:1.4em}
+canvas{width:100%;margin-top:8px;display:block;border:1px solid #111}
+body.dark{background:#0e0f12;color:#eee}
+.dark h1{border-color:#eee}
+.dark textarea{background:#17191e;color:#eee;border-color:#333}
+.dark button,.dark select{background:#17191e;color:#eee;border-color:#777}
+.dark #one{background:#eee;color:#111}
+.dark canvas{border-color:#444}
+</style>
+</head>
+<body>
+<main>
+<h1>コード戦車デュエル</h1>
+<div class="two">
+<div><b style="color:#ff3b14">赤</b> <span id="n0"></span><textarea id="c0" spellcheck="false">const p=s.me,e=s.enemy,z=s.zone,A=Math.atan2,H=Math.hypot,C=Math.cos,S=Math.sin,PI=Math.PI;
+const wrap=a=>A(S(a),C(a));
+const wall=(x,y,r)=>s.walls.some(([a,b,w,h])=>x>a-r&amp;&amp;x&lt;a+w+r&amp;&amp;y>b-r&amp;&amp;y&lt;b+h+r);
+const free=(x,y)=>x>=14&amp;&amp;y>=14&amp;&amp;x&lt;=886&amp;&amp;y&lt;=586&amp;&amp;!wall(x,y,14);
+const go=(q,a,v)=>{if(a===null)return;const nx=q.x+C(a)*v,ny=q.y+S(a)*v;if(free(nx,q.y))q.x=nx;if(free(q.x,ny))q.y=ny};
+const fly=b=>{const nx=b.x+b.vx,ny=b.y+b.vy,hx=nx&lt;0||nx>900||wall(nx,b.y,3),hy=ny&lt;0||ny>600||wall(b.x,ny,3);if(hx||hy||wall(nx,ny,3)){if(!b.n--)return false;if(hx||!hy)b.vx*=-1;if(hy||!hx)b.vy*=-1}else{b.x=nx;b.y=ny}return true};
+// enemy velocity
+let ev={x:0,y:0};
+if(e){if(m.t===s.t-1)ev={x:e.x-m.x,y:e.y-m.y};m.x=e.x;m.y=e.y;m.t=s.t}
+// where to go
+const l=e||s.lastSeen;
+if(!m.w||H(m.w.x-p.x,m.w.y-p.y)&lt;50)m.w={x:60+Math.random()*780,y:60+Math.random()*480};
+let t=e||(l&amp;&amp;s.t-l.t&lt;200&amp;&amp;H(l.x-p.x,l.y-p.y)>50?l:m.w);
+t={x:Math.max(z.x+30,Math.min(z.x+z.w-30,t.x)),y:Math.max(z.y+30,Math.min(z.y+z.h-30,t.y))};
+const id=q=>(q.x/30|0)+30*(q.y/30|0),pos=c=>({x:c%30*30+15,y:(c/30|0)*30+15});
+const g=id(t),i=id(p),queue=[g],next={[g]:g};
+for(const c of queue){if(c===i)break;for(const d of[1,-1,30,-30]){const j=c+d;if(j&lt;0||j>=600||j in next||(d*d===1&amp;&amp;(j/30|0)!==(c/30|0)))continue;const q=pos(j);if(j!==i&amp;&amp;!free(q.x,q.y))continue;next[j]=c;queue.push(j)}}
+if(!(i in next))m.w=0;
+const way=pos(next[i]??g);
+let goal=A(way.y-p.y,way.x-p.x);
+if(e){const d=H(e.x-p.x,e.y-p.y),a=A(e.y-p.y,e.x-p.x),side=(s.t/70|0)%2?1:-1;if(d&lt;170)goal=a+side*2.2;else if(d&lt;320)goal=a+side*1.5}
+// choose safest move by simulating bullets
+const moves=[null];for(let k=0;k&lt;16;k++)moves.push(k*PI/8);moves.push(goal);
+let best=-1e18,move=null,boost=false;
+for(const fast of[false,true]){if(fast&amp;&amp;p.en&lt;8)break;for(const a of moves){
+const me={x:p.x,y:p.y},bs=s.shots.map(b=>({x:b.x,y:b.y,vx:b.vx,vy:b.vy,n:b.bounce,mine:b.mine,dmg:b.dmg}));
+let risk=0;
+for(let f=1;f&lt;=45;f++){go(me,a,fast&amp;&amp;f&lt;15?3.5:2);for(const b of bs){if(b.dead)continue;if(!fly(b)){b.dead=1;continue}if((!b.mine||!b.n)&amp;&amp;H(me.x-b.x,me.y-b.y)&lt;20){risk+=b.dmg/(f+4);b.dead=1}}}
+const q={x:p.x,y:p.y};for(let f=0;f&lt;8;f++)go(q,a,2);
+let score=-risk*1000+((q.x-p.x)*C(goal)+(q.y-p.y)*S(goal))*2-(fast?6:0);
+if(q.x&lt;z.x+20||q.x>z.x+z.w-20||q.y&lt;z.y+20||q.y>z.y+z.h-20)score-=H(q.x-450,q.y-300)/5;
+if(score>best){best=score;move=a;boost=fast}
+}}
+// aim: simulate shots, including one bounce
+let aim=goal,fire=false,power=0;
+const tg=e||(l&amp;&amp;s.t-l.t&lt;60?l:null);
+if(tg){
+const me={x:p.x,y:p.y};go(me,move,boost&amp;&amp;p.en>=.8?3.5:2);
+if(e&amp;&amp;p.en>=60&amp;&amp;e.hp>34)power=1;
+const hit=(ang,pw)=>{const k=Math.min(pw,p.en/60),v=4+3*k,b={x:me.x+C(ang)*19,y:me.y+S(ang)*19,vx:C(ang)*v,vy:S(ang)*v,n:1};
+if(wall(b.x,b.y,3))return 0;const q={x:tg.x,y:tg.y};
+for(let f=1;f&lt;=90;f++){if(f&lt;30&amp;&amp;free(q.x+ev.x,q.y+ev.y)){q.x+=ev.x;q.y+=ev.y}if(!fly(b))return 0;if(!b.n&amp;&amp;H(me.x-b.x,me.y-b.y)&lt;22)return 0;if(H(q.x-b.x,q.y-b.y)&lt;13)return f}return 0};
+const direct=A(tg.y-p.y,tg.x-p.x),list=[];
+for(let k=-8;k&lt;=8;k++)list.push(direct+k*.05);
+for(let k=0;k&lt;72;k++)list.push(k*PI/36);
+let bc=1e9;aim=direct;
+for(const a of list){const f=hit(a,power);if(f){const c=f+Math.abs(wrap(a-p.aim))*10;if(c&lt;bc){bc=c;aim=a}}}
+const na=p.aim+Math.max(-.1,Math.min(.1,wrap(aim-p.aim)));
+if(p.cd&lt;=1){if(hit(na,power))fire=true;else if(power&amp;&amp;hit(na,0)){fire=true;power=0}}
+if(!e){power=0;if(p.shots>2)fire=false}
+}
+return{move,aim,fire,boost,power};</textarea></div>
+<div><b style="color:#2f7bff">青</b> <span id="n1"></span><textarea id="c1" spellcheck="false">let p=s.me,e=s.enemy,z=s.zone,M=Math,T=M.atan2,H=M.hypot,R=M.random,l=e||s.lastSeen,G=(v,a,n)=>M.max(a+30,M.min(a+n-30,v)),I=(x,y)=>(x/60|0)+15*(y/60|0),C=c=>[c%15*60+30,(c/15|0)*60+30],W=([x,y])=>s.walls.some(([a,b,w,h])=>x>a&&x<a+w&&y>b&&y<b+h);if(!m.w||H(m.w.x-p.x,m.w.y-p.y)<50)m.w={x:R()*900,y:R()*600};let t=e||l&&s.t-l.t<150&&l||m.w,g=I(G(t.x,z.x,z.w),G(t.y,z.y,z.h)),i=I(p.x,p.y),q=[g],n={[g]:g};for(let c of q)for(let d of[1,-1,15,-15]){let j=c+d;j>=0&&j<150&&(d*d>1||(j/15|0)==(c/15|0))&&!(j in n)&&!W(C(j))&&(n[j]=c,q.push(j))}i in n||(m.w=0);let[x,y]=C(n[i]??g),o=T(y-p.y,x-p.x),a=o,f,B,k=p.en<60?0:1;if(e){let r=H(e.x-p.x,e.y-p.y),h=m.t==s.t-1,u=r/(4+3*k);a=T(e.y+(h&&e.y-m.y)*u-p.y,e.x+(h&&e.x-m.x)*u-p.x);f=M.cos(a-p.aim)>.99;r<300&&(o=a+(s.t%180<90?1.4:-1.4));m.x=e.x;m.y=e.y;m.t=s.t}for(let b of s.shots){let X=p.x-b.x,Y=p.y-b.y,{vx:v,vy:w}=b,u=(X*v+Y*w)/(v*v+w*w),P=X-v*u,Q=Y-w*u;u>0&&u<40&&H(P,Q)<32&&!(b.mine&&b.bounce)&&(o=T(Q,P),B=1)}return{move:o,aim:a,fire:f,boost:B,power:k}</textarea></div>
+</div>
+<button id="one">1試合</button><button id="ten">10試合</button><button id="play">自分が赤で対戦</button><button id="stop">停止</button><button id="theme">ライト / ダーク</button>
+<select id="speed"><option value="1">1倍</option><option value="4">4倍</option><option value="20">20倍</option></select>
+<label><input type="checkbox" id="local">隔離なしで実行（中身を確認したコードのみ）</label>
+<div style="font-size:.8rem;margin-bottom:6px">自分で対戦：WASDで移動、マウスで照準、スペースキーか左クリックを押して溜め、離すと発射、Shiftで加速。相手は青の欄のコードです。</div>
+<div id="info">「1試合」を押すと始まります</div>
+<canvas id="cv" width="900" height="660"></canvas>
+</main>
+<script>
+const $ = id => document.getElementById(id), g = $('cv').getContext('2d');
+const W=900, H=600, R=14, LIMIT=10000, TIMEOUT=50, MAXT=3600;
+let walls=[], tanks=[], shots=[], run=0;
+
+const workerSrc = `
+let f, m = {};
+const send = self.postMessage.bind(self);
+for (const k of ['fetch','XMLHttpRequest','WebSocket','EventSource','importScripts','Worker','indexedDB','caches','BroadcastChannel'])
+  try { Object.defineProperty(self, k, {value: undefined}); } catch (e) {}
+onmessage = e => {
+  const d = e.data;
+  try {
+    if (d.code !== undefined) { f = new Function('s','m', '"use strict";' + d.code); send({}); }
+    else { const r = f(d.s, m) || {}; send({move:r.move, aim:r.aim, fire:!!r.fire, boost:!!r.boost, power:r.power}); }
+  } catch (err) { send({error: String(err)}); }
+};`;
+let url;
+// Workerが使えない環境向け。隔離も時間制限もない
+function localRunner() {
+  let f; const m = {};
+  const w = { terminate() {}, postMessage(d) {
+    let out = {};
+    try {
+      if (d.code !== undefined) f = new Function('s','m', '"use strict";' + d.code);
+      else { const a = f(JSON.parse(JSON.stringify(d.s)), m) || {}; out = {move:a.move, aim:a.aim, fire:!!a.fire, boost:!!a.boost, power:a.power}; }
+    } catch (err) { out = {error:String(err)}; }
+    queueMicrotask(() => w.onmessage({data:out}));
+  }};
+  return w;
+}
+async function workerWorks() {
+  try {
+    url = url || URL.createObjectURL(new Blob([workerSrc], {type:'text/javascript'}));
+    const w = new Worker(url), res = await ask(w, {code:'return{}'}, 3000);
+    w.terminate();
+    return !!res && !res.error;
+  } catch (e) { return false; }
+}
+
+function ask(w, msg, ms) {
+  return new Promise(res => {
+    const timer = setTimeout(() => res(null), ms);
+    w.onmessage = e => { clearTimeout(timer); res(e.data || {}); };
+    w.postMessage(msg);
+  });
+}
+
+function check(i) {
+  const c = $('c'+i).value.replace(/\r/g,'');
+  let err = '';
+  if (c.length > LIMIT) err = '文字数オーバー';
+  else if (/[^\x09\x0a\x20-\x7e]/.test(c)) err = 'ASCII以外の文字があります';
+  else if (/\\|\b(eval|Function|constructor|import)\b/.test(c)) err = '禁止された記述があります';
+  $('n'+i).textContent = `${c.length}/${LIMIT}文字 ${err}`;
+  return err ? null : c;
+}
+
+const inWall = (x,y,m) => walls.some(([a,b,w,h]) => x>a-m && x<a+w+m && y>b-m && y<b+h+m);
+
+function setup() {
+  // 60px のマス目に、左右が点対称になるように配置（壁同士は1マス以上空ける）
+  const C = 60, used = [[7,4],[7,5]];
+  walls = [[7*C,4*C,C,2*C]];
+  const shapes = [[2,1],[1,2],[3,1],[1,3],[2,2]];
+  for (let tries=0, n=0; tries<300 && n<4; tries++) {
+    const [w,h] = shapes[Math.floor(Math.random()*shapes.length)];
+    const x = 2+Math.floor(Math.random()*5), y = Math.floor(Math.random()*(11-h));
+    if (x+w > 7) continue;
+    const cells = [];
+    for (let i=0;i<w;i++) for (let j=0;j<h;j++) cells.push([x+i,y+j], [14-x-i,9-y-j]);
+    const mirrorTouch = x+w >= 7 && y <= 9-y && y+h >= 10-y-h-1;
+    if (mirrorTouch || cells.some(([a,b]) => used.some(([c,d]) => Math.abs(a-c)<2 && Math.abs(b-d)<2))) continue;
+    used.push(...cells);
+    walls.push([x*C,y*C,w*C,h*C], [W-(x+w)*C, H-(y+h)*C, w*C, h*C]);
+    n++;
+  }
+  const base = {cd:30, hp:100, en:30, alive:true, dealt:0, moved:0};
+  tanks = [{...base, x:60, y:300, aim:0, color:'#ff3b14'}, {...base, x:840, y:300, aim:Math.PI, color:'#2f7bff'}];
+  shots = [];
+}
+
+const los = (a,b) => {
+  const n = Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/4);
+  for (let i=1;i<n;i++) if (inWall(a.x+(b.x-a.x)*i/n, a.y+(b.y-a.y)*i/n, 0)) return false;
+  return true;
+};
+// ある向きで最初の壁か画面端に当たるまでの距離
+function dist(p, a) {
+  const dx = Math.cos(a) || 1e-9, dy = Math.sin(a) || 1e-9;
+  let best = Math.min(((dx>0?W:0)-p.x)/dx, ((dy>0?H:0)-p.y)/dy);
+  for (const [x,y,w,h] of walls) {
+    const x1 = (x-p.x)/dx, x2 = (x+w-p.x)/dx, y1 = (y-p.y)/dy, y2 = (y+h-p.y)/dy;
+    const near = Math.max(Math.min(x1,x2), Math.min(y1,y2)), far = Math.min(Math.max(x1,x2), Math.max(y1,y2));
+    if (near <= far && near > 0 && near < best) best = near;
+  }
+  return best;
+}
+const zone = t => { const k = Math.min(1, Math.max(0, t-1800)/1500); return {x:330*k, y:210*k, w:W-660*k, h:H-420*k}; };
+const view = (i,t) => {
+  const me = tanks[i], foe = tanks[1-i];
+  const p = o => ({x:o.x, y:o.y, aim:o.aim, cd:o.cd, hp:o.hp, en:o.en, shots:shots.filter(b => b.o===o).length});
+  const see = los(me,foe);
+  if (see) me.seen = {x:foe.x, y:foe.y, t};
+  return {t, W, H, me:p(me), enemy:see ? p(foe) : null, lastSeen:me.seen || null,
+    rays:Array.from({length:72}, (_,k) => Math.round(dist(me, k*Math.PI/36))), walls, zone:zone(t),
+    shots:shots.filter(b => b.o===me || los(me,b)).map(b => ({x:b.x, y:b.y, vx:b.vx, vy:b.vy, bounce:b.n, dmg:b.dmg, mine:b.o===me}))};
+};
+
+function step(acts) {
+  tanks.forEach((p,i) => {
+    const a = acts[i];
+    p.en = Math.min(100, p.en+.25);
+    p.boost = false;
+    if (Number.isFinite(a.aim)) {
+      const d = Math.atan2(Math.sin(a.aim-p.aim), Math.cos(a.aim-p.aim));
+      p.aim += Math.max(-.1, Math.min(.1, d));
+    }
+    if (Number.isFinite(a.move)) {
+      const q = tanks[1-i];
+      const ok = (x,y) => x>=R && y>=R && x<=W-R && y<=H-R && !inWall(x,y,R) && Math.hypot(x-q.x,y-q.y)>=R*2;
+      p.boost = a.boost && p.en >= .8;
+      if (p.boost) p.en -= .8;
+      const v = p.boost ? 3.5 : 2;
+      const nx = p.x+Math.cos(a.move)*v, ny = p.y+Math.sin(a.move)*v;
+      if (ok(nx,p.y)) { p.moved += Math.abs(nx-p.x); p.x = nx; }
+      if (ok(p.x,ny)) { p.moved += Math.abs(ny-p.y); p.y = ny; }
+    }
+    p.cd = Math.max(0, p.cd-1);
+    if (a.fire && !p.cd && shots.filter(b => b.o===p).length < 5) {
+      const x = p.x+Math.cos(p.aim)*19, y = p.y+Math.sin(p.aim)*19;
+      if (!inWall(x,y,3)) {
+        const k = Math.max(0, Math.min(1, +a.power || 0, p.en/60)), v = 4+3*k;
+        p.en -= 60*k;
+        shots.push({x,y,vx:Math.cos(p.aim)*v,vy:Math.sin(p.aim)*v,n:1,o:p,dmg:34+66*k}); p.cd = 20;
+      }
+    }
+  });
+  const hits = [];
+  shots = shots.filter(b => {
+    const nx = b.x+b.vx, ny = b.y+b.vy;
+    const hx = nx<0||nx>W||inWall(nx,b.y,3), hy = ny<0||ny>H||inWall(b.x,ny,3);
+    if (hx||hy||inWall(nx,ny,3)) {
+      if (!b.n--) return false;
+      if (hx||!hy) b.vx *= -1;
+      if (hy||!hx) b.vy *= -1;
+    } else { b.x = nx; b.y = ny; }
+    const hit = tanks.find(p => (p!==b.o || !b.n) && Math.hypot(p.x-b.x,p.y-b.y) < R+3);
+    if (hit) hits.push([hit,b.dmg]);
+    return !hit;
+  });
+  const gone = new Set();
+  shots.forEach((a,i) => shots.slice(i+1).forEach(b => {
+    if (Math.hypot(a.x-b.x,a.y-b.y)<8) { gone.add(a); gone.add(b); }
+  }));
+  shots = shots.filter(b => !gone.has(b));
+  hits.forEach(([p,d]) => { tanks[p===tanks[0]?1:0].dealt += Math.min(d,p.hp); p.hp = Math.max(0, p.hp-d); p.alive = p.hp > 0; });
+}
+
+function box(x,y,w,h,c) { g.fillStyle = c; g.fillRect(x,y,w,h); }
+function ray(p) {
+  let x = p.x, y = p.y;
+  const dx = Math.cos(p.aim)*4, dy = Math.sin(p.aim)*4;
+  while (x>0 && y>0 && x<W && y<H && !inWall(x,y,0)) { x += dx; y += dy; }
+  g.strokeStyle = p.color; g.lineWidth = 1.5; g.beginPath(); g.moveTo(p.x,p.y); g.lineTo(x,y); g.stroke();
+}
+let dark = matchMedia('(prefers-color-scheme: dark)').matches;
+function fan(p) {
+  g.beginPath();
+  for (let k=0;k<360;k++) { const a = k*Math.PI/180, d = dist(p,a); g.lineTo(p.x+Math.cos(a)*d, p.y+Math.sin(a)*d); }
+  g.closePath(); g.globalAlpha = .12; g.fillStyle = p.color; g.fill(); g.globalAlpha = 1;
+}
+function draw() {
+  const bg = dark ? '#15171c' : '#fff', ink = dark ? '#e8e8e8' : '#111', soft = dark ? '#2b2e36' : '#eee';
+  box(0,0,W,660,bg);
+  tanks.forEach((p,i) => {
+    const x = i ? 480 : 20;
+    g.fillStyle = ink; g.font = 'bold 20px Arial'; g.textAlign = 'left'; g.fillText(Math.ceil(p.hp), x, 30);
+    box(x+50,16,350,12,soft); box(x+50,16,3.5*p.hp,12,p.color);
+    box(x+50,36,350,4,soft); if (!human || !i) box(x+50,36,3.5*p.en,4,ink);
+  });
+  box(0,59,W,1,ink);
+  g.save(); g.translate(0,60);
+  const z = zone(now);
+  if (z.x) { box(0,0,W,H,dark ? '#3a1d1d' : '#ffe3dc'); box(z.x,z.y,z.w,z.h,bg); }
+  for (let x=30;x<W;x+=60) for (let y=30;y<H;y+=60) box(x-1,y-1,2,2,'#bbb');
+  if (human) {
+    const p = tanks[0];
+    g.beginPath(); g.rect(0,0,W,H);
+    for (let k=0;k<360;k++) { const a = k*Math.PI/180, d = dist(p,a); g[k ? 'lineTo' : 'moveTo'](p.x+Math.cos(a)*d, p.y+Math.sin(a)*d); }
+    g.closePath(); g.fillStyle = 'rgba(0,0,0,.72)'; g.fill('evenodd');
+  } else tanks.forEach(p => { if (p.alive) fan(p); });
+  for (const w of walls) box(...w,ink);
+  // 見失った敵を最後に見た位置
+  tanks.forEach((p,i) => {
+    if (!p.seen || los(p,tanks[1-i]) || (human && i)) return;
+    g.strokeStyle = p.color; g.lineWidth = 2; g.setLineDash([5,4]); g.strokeRect(p.seen.x-13,p.seen.y-13,26,26); g.setLineDash([]);
+    g.fillStyle = p.color; g.textAlign = 'center'; g.fillText('?', p.seen.x, p.seen.y+7);
+  });
+  if (los(...tanks)) { g.setLineDash([3,7]); g.strokeStyle = '#999'; g.beginPath(); g.moveTo(tanks[0].x,tanks[0].y); g.lineTo(tanks[1].x,tanks[1].y); g.stroke(); g.setLineDash([]); }
+  for (const p of tanks) {
+    if (human && p !== tanks[0] && !los(tanks[0],p)) continue;
+    if (p.alive) ray(p);
+    g.save(); g.translate(p.x,p.y); g.rotate(p.aim);
+    g.fillStyle = p.alive ? p.color : '#aaa'; g.beginPath(); for (let k=0;k<6;k++) g.lineTo(15*Math.cos(k*Math.PI/3), 15*Math.sin(k*Math.PI/3)); g.fill(); box(-3,-3,24,6,ink);
+    g.restore();
+  }
+  if (human && down) {
+    const p = tanks[0], k = Math.max(0, Math.min(1, (performance.now()-down-200)/800, p.en/60));
+    g.lineWidth = 4; g.strokeStyle = '#f5b800';
+    g.beginPath(); g.arc(p.x, p.y, 23, -Math.PI/2, -Math.PI/2 + Math.PI*2*k); g.stroke();
+    g.fillStyle = ink; g.font = 'bold 13px Arial'; g.textAlign = 'center';
+    g.fillText(`${Math.round(34+66*k)}`, p.x, p.y-30);
+  }
+  for (const b of shots) { if (human && b.o !== tanks[0] && !los(tanks[0],b)) continue; g.fillStyle = b.o.color; g.beginPath(); g.arc(b.x,b.y,3+b.dmg/25,0,7); g.fill(); }
+  g.restore();
+}
+
+let streak = 0, now = 0, note = '';
+// 2試合続けて引き分けた次の試合は、必ず判定で決着させる
+function judge() {
+  const [a,b] = tanks;
+  if (a.hp !== b.hp) return a.hp > b.hp ? 0 : 1;
+  if (streak < 2) return 2;
+  note = '（判定：消極的だった側の負け）';
+  if (a.dealt !== b.dealt) return a.dealt > b.dealt ? 0 : 1;
+  if (a.moved !== b.moved) return a.moved > b.moved ? 0 : 1;
+  note = '（完全に互角のため抽選）';
+  return Math.random() < .5 ? 0 : 1;
+}
+
+let human = false, keys = {}, mouse = {x:450,y:300}, down = 0, release = null;
+function humanAct() {
+  const p = tanks[0];
+  const x = !!keys.KeyD - !!keys.KeyA, y = !!keys.KeyS - !!keys.KeyW;
+  const a = {move: x||y ? Math.atan2(y,x) : null, aim: Math.atan2(mouse.y-p.y, mouse.x-p.x),
+    boost: !!(keys.ShiftLeft||keys.ShiftRight), fire: release !== null, power: release || 0};
+  release = null;
+  return a;
+}
+const humanRunner = () => { const w = {terminate() {}, postMessage(d) {
+  const out = d.code !== undefined ? {} : humanAct();
+  queueMicrotask(() => w.onmessage({data:out}));
+}}; return w; };
+const point = e => { const c = $('cv').getBoundingClientRect(); mouse = {x:(e.clientX-c.left)*900/c.width, y:(e.clientY-c.top)*660/c.height-60}; };
+$('cv').onpointermove = point;
+$('cv').onpointerdown = e => { point(e); if (!e.button) down = performance.now(); };
+addEventListener('pointerup', () => { if (down) release = Math.min(1, Math.max(0, performance.now()-down-200)/800); down = 0; });
+addEventListener('keydown', e => { if (human && e.target.tagName !== 'TEXTAREA') { if (e.code === 'Space' && !e.repeat) down = performance.now(); keys[e.code] = true; e.preventDefault(); } });
+addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (human && e.code === 'Space' && down) { release = Math.min(1, Math.max(0, performance.now()-down-200)/800); down = 0; e.preventDefault(); }
+});
+addEventListener('blur', () => { keys = {}; down = 0; });
+
+async function match(codes, id) {
+  setup(); now = 0; note = '';
+  const ws = [0,1].map(i => human && !i ? humanRunner() : $('local').checked ? localRunner() : new Worker(url));
+  try {
+    const ready = await Promise.all(ws.map((w,i) => ask(w, {code:codes[i]}, 2000)));
+    const bad = ready.map(r => !r || r.error);
+    if (bad[0] || bad[1]) {
+      ready.forEach((r,i) => { if (bad[i]) $('n'+i).textContent = 'コードエラー ' + (r ? r.error : ''); });
+      return bad[0] && bad[1] ? 2 : bad[0] ? 1 : 0;
+    }
+    let next = performance.now();
+    for (let t=0; t<MAXT && id===run; ) {
+      for (let k=0; k<(human ? 1 : +$('speed').value) && t<MAXT && id===run; k++, t++) {
+        const acts = await Promise.all(ws.map((w,i) => ask(w, {s:view(i,t)}, TIMEOUT)));
+        if (!acts[0] || !acts[1]) return !acts[0] && !acts[1] ? 2 : acts[0] ? 0 : 1;
+        acts.forEach((a,i) => { if (a.error) $('n'+i).textContent = '実行エラー ' + a.error; });
+        step(acts);
+        now = t;
+        const z = zone(t);
+        tanks.forEach(p => {
+          if (p.x<z.x || p.y<z.y || p.x>z.x+z.w || p.y>z.y+z.h) { p.hp = Math.max(0, p.hp-.2); p.alive = p.hp>0; }
+        });
+        if (!tanks[0].alive || !tanks[1].alive) { draw(); return judge(); }
+      }
+      draw();
+      if (human) { next = Math.max(next+1000/60, performance.now()-100); do await new Promise(requestAnimationFrame); while (performance.now() < next-4); }
+      else await new Promise(requestAnimationFrame);
+    }
+    draw();
+    return judge();
+  } finally { ws.forEach(w => w.terminate()); if (id === run) { human = false; draw(); } }
+}
+
+async function series(n, me = false) {
+  const codes = [me ? '' : check(0), check(1)];
+  if (codes.includes(null)) return;
+  const id = ++run, score = [0,0,0];
+  human = me; keys = {}; release = null; down = 0;
+  $('info').textContent = '準備中…';
+  if (!$('local').checked && !await workerWorks()) {
+    $('info').textContent = 'この表示環境ではコードの隔離実行ができません。ファイルをダウンロードしてChromeなどで開くか、「隔離なしで実行」にチェックを入れてください。';
+    return;
+  }
+  if (id !== run) return;
+  $('info').textContent = '対戦中';
+  for (let i=0; i<n; i++) {
+    const r = await match(codes, id);
+    if (id !== run) return;
+    score[r]++;
+    streak = r === 2 ? streak+1 : 0;
+    $('info').textContent = `${i+1}/${n}試合　赤 ${score[0]}勝　青 ${score[1]}勝　引き分け ${score[2]}${note}${streak === 2 ? '　次は必ず決着' : ''}`;
+    await new Promise(res => setTimeout(res, 600));
+  }
+}
+$('one').onclick = () => series(1);
+$('ten').onclick = () => series(10);
+$('stop').onclick = () => { run++; human = false; draw(); };
+$('play').onclick = () => { $('play').blur(); series(1, true); };
+document.body.classList.toggle('dark', dark);
+$('theme').onclick = () => { dark = !dark; document.body.classList.toggle('dark', dark); draw(); };
+[0,1].forEach(i => { $('c'+i).oninput = () => check(i); check(i); });
+setup(); draw();
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>コード戦車デュエル</title>
+<title>CodeTank</title>
 <style>
 body{margin:0;padding:24px 16px;background:#fafafa;color:#111;font-family:"Helvetica Neue",Arial,"Hiragino Sans",sans-serif}
 main{max-width:900px;margin:auto}
@@ -27,7 +27,7 @@ body.dark{background:#0e0f12;color:#eee}
 </head>
 <body>
 <main>
-<h1>コード戦車デュエル</h1>
+<h1>CodeTank</h1>
 <div class="two">
 <div><b style="color:#ff3b14">赤</b> <span id="n0"></span><textarea id="c0" spellcheck="false">const p=s.me,e=s.enemy,z=s.zone,A=Math.atan2,H=Math.hypot,C=Math.cos,S=Math.sin,PI=Math.PI;
 const wrap=a=>A(S(a),C(a));
@@ -381,6 +381,7 @@ async function match(codes, id) {
 async function series(n, me = false) {
   const codes = [me ? '' : check(0), check(1)];
   if (codes.includes(null)) return;
+  $('cv').scrollIntoView({behavior:'smooth', block:'nearest'});
   const id = ++run, score = [0,0,0];
   human = me; keys = {}; release = null; down = 0;
   $('info').textContent = '準備中…';

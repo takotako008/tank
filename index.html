@@ -83,7 +83,7 @@ if(!e){power=0;if(p.shots>2)fire=false}
 return{move,aim,fire,boost,power};</textarea></div>
 <div><b style="color:#2f7bff">青</b> <span id="n1"></span><textarea id="c1" spellcheck="false">let p=s.me,e=s.enemy,z=s.zone,M=Math,T=M.atan2,H=M.hypot,R=M.random,l=e||s.lastSeen,G=(v,a,n)=>M.max(a+30,M.min(a+n-30,v)),I=(x,y)=>(x/60|0)+15*(y/60|0),C=c=>[c%15*60+30,(c/15|0)*60+30],W=([x,y])=>s.walls.some(([a,b,w,h])=>x>a&&x<a+w&&y>b&&y<b+h);if(!m.w||H(m.w.x-p.x,m.w.y-p.y)<50)m.w={x:R()*900,y:R()*600};let t=e||l&&s.t-l.t<150&&l||m.w,g=I(G(t.x,z.x,z.w),G(t.y,z.y,z.h)),i=I(p.x,p.y),q=[g],n={[g]:g};for(let c of q)for(let d of[1,-1,15,-15]){let j=c+d;j>=0&&j<150&&(d*d>1||(j/15|0)==(c/15|0))&&!(j in n)&&!W(C(j))&&(n[j]=c,q.push(j))}i in n||(m.w=0);let[x,y]=C(n[i]??g),o=T(y-p.y,x-p.x),a=o,f,B,k=p.en<60?0:1;if(e){let r=H(e.x-p.x,e.y-p.y),h=m.t==s.t-1,u=r/(4+3*k);a=T(e.y+(h&&e.y-m.y)*u-p.y,e.x+(h&&e.x-m.x)*u-p.x);f=M.cos(a-p.aim)>.99;r<300&&(o=a+(s.t%180<90?1.4:-1.4));m.x=e.x;m.y=e.y;m.t=s.t}for(let b of s.shots){let X=p.x-b.x,Y=p.y-b.y,{vx:v,vy:w}=b,u=(X*v+Y*w)/(v*v+w*w),P=X-v*u,Q=Y-w*u;u>0&&u<40&&H(P,Q)<32&&!(b.mine&&b.bounce)&&(o=T(Q,P),B=1)}return{move:o,aim:a,fire:f,boost:B,power:k}</textarea></div>
 </div>
-<button id="one">1試合</button><button id="ten">10試合</button><button id="play">自分が赤で対戦</button><button id="stop">停止</button><button id="theme">ライト / ダーク</button>
+<button id="one">1試合</button><button id="ten">10試合</button><button id="play">自分が赤で対戦</button><button id="stop">停止</button><select id="pov"><option value="-1">全体を表示</option><option value="0">赤の視点</option><option value="1">青の視点</option></select><button id="theme">ライト / ダーク</button>
 <select id="speed"><option value="1">1倍</option><option value="4">4倍</option><option value="20">20倍</option></select>
 <label><input type="checkbox" id="local">隔離なしで実行（中身を確認したコードのみ）</label>
 <div style="font-size:.8rem;margin-bottom:6px">自分で対戦：WASDで移動、マウスで照準、スペースキーか左クリックを押して溜め、離すと発射、Shiftで加速。相手は青の欄のコードです。</div>
@@ -92,7 +92,7 @@ return{move,aim,fire,boost,power};</textarea></div>
 </main>
 <script>
 const $ = id => document.getElementById(id), g = $('cv').getContext('2d');
-const W=900, H=600, R=14, LIMIT=10000, TIMEOUT=50, MAXT=3600;
+const W=900, H=600, R=14, LIMIT=10000, TIMEOUT=50, MAXT=1e9;
 let walls=[], tanks=[], shots=[], run=0;
 
 const workerSrc = `
@@ -188,7 +188,11 @@ function dist(p, a) {
   }
   return best;
 }
-const zone = t => { const k = Math.min(1, Math.max(0, t-1800)/1500); return {x:330*k, y:210*k, w:W-660*k, h:H-420*k}; };
+const zone = t => {
+  const k = Math.min(1, Math.max(0, t-1800)/1500), j = Math.min(1, Math.max(0, t-3300)/900);
+  const w = (W-660*k)*(1-j), h = (H-420*k)*(1-j);
+  return {x:(W-w)/2, y:(H-h)/2, w, h};
+};
 const view = (i,t) => {
   const me = tanks[i], foe = tanks[1-i];
   const p = o => ({x:o.x, y:o.y, aim:o.aim, cd:o.cd, hp:o.hp, en:o.en, shots:shots.filter(b => b.o===o).length});
@@ -265,19 +269,20 @@ function fan(p) {
 function draw() {
   const bg = dark ? '#15171c' : '#fff', ink = dark ? '#e8e8e8' : '#111', soft = dark ? '#2b2e36' : '#eee';
   box(0,0,W,660,bg);
+  const v = over ? -1 : human ? 0 : +$('pov').value;
   tanks.forEach((p,i) => {
     const x = i ? 480 : 20;
     g.fillStyle = ink; g.font = 'bold 20px Arial'; g.textAlign = 'left'; g.fillText(Math.ceil(p.hp), x, 30);
     box(x+50,16,350,12,soft); box(x+50,16,3.5*p.hp,12,p.color);
-    box(x+50,36,350,4,soft); if (!human || !i) box(x+50,36,3.5*p.en,4,ink);
+    box(x+50,36,350,4,soft); if (v < 0 || v === i) box(x+50,36,3.5*p.en,4,ink);
   });
   box(0,59,W,1,ink);
   g.save(); g.translate(0,60);
   const z = zone(now);
   if (z.x) { box(0,0,W,H,dark ? '#3a1d1d' : '#ffe3dc'); box(z.x,z.y,z.w,z.h,bg); }
   for (let x=30;x<W;x+=60) for (let y=30;y<H;y+=60) box(x-1,y-1,2,2,'#bbb');
-  if (human) {
-    const p = tanks[0];
+  if (v >= 0) {
+    const p = tanks[v];
     g.beginPath(); g.rect(0,0,W,H);
     for (let k=0;k<360;k++) { const a = k*Math.PI/180, d = dist(p,a); g[k ? 'lineTo' : 'moveTo'](p.x+Math.cos(a)*d, p.y+Math.sin(a)*d); }
     g.closePath(); g.fillStyle = 'rgba(0,0,0,.72)'; g.fill('evenodd');
@@ -285,13 +290,13 @@ function draw() {
   for (const w of walls) box(...w,ink);
   // 見失った敵を最後に見た位置
   tanks.forEach((p,i) => {
-    if (!p.seen || los(p,tanks[1-i]) || (human && i)) return;
+    if (!p.seen || los(p,tanks[1-i]) || (v >= 0 && i !== v)) return;
     g.strokeStyle = p.color; g.lineWidth = 2; g.setLineDash([5,4]); g.strokeRect(p.seen.x-13,p.seen.y-13,26,26); g.setLineDash([]);
     g.fillStyle = p.color; g.textAlign = 'center'; g.fillText('?', p.seen.x, p.seen.y+7);
   });
   if (los(...tanks)) { g.setLineDash([3,7]); g.strokeStyle = '#999'; g.beginPath(); g.moveTo(tanks[0].x,tanks[0].y); g.lineTo(tanks[1].x,tanks[1].y); g.stroke(); g.setLineDash([]); }
   for (const p of tanks) {
-    if (human && p !== tanks[0] && !los(tanks[0],p)) continue;
+    if (v >= 0 && p !== tanks[v] && !los(tanks[v],p)) continue;
     if (p.alive) ray(p);
     g.save(); g.translate(p.x,p.y); g.rotate(p.aim);
     g.fillStyle = p.alive ? p.color : '#aaa'; g.beginPath(); for (let k=0;k<6;k++) g.lineTo(15*Math.cos(k*Math.PI/3), 15*Math.sin(k*Math.PI/3)); g.fill(); box(-3,-3,24,6,ink);
@@ -304,21 +309,18 @@ function draw() {
     g.fillStyle = ink; g.font = 'bold 13px Arial'; g.textAlign = 'center';
     g.fillText(`${Math.round(34+66*k)}`, p.x, p.y-30);
   }
-  for (const b of shots) { if (human && b.o !== tanks[0] && !los(tanks[0],b)) continue; g.fillStyle = b.o.color; g.beginPath(); g.arc(b.x,b.y,3+b.dmg/25,0,7); g.fill(); }
+  for (const b of shots) { if (v >= 0 && b.o !== tanks[v] && !los(tanks[v],b)) continue; g.fillStyle = b.o.color; g.beginPath(); g.arc(b.x,b.y,3+b.dmg/25,0,7); g.fill(); }
   g.restore();
 }
 
-let streak = 0, now = 0, note = '';
-// 2試合続けて引き分けた次の試合は、必ず判定で決着させる
+let now = 0, over = false;
 function judge() {
   const [a,b] = tanks;
-  if (a.hp !== b.hp) return a.hp > b.hp ? 0 : 1;
-  if (streak < 2) return 2;
-  note = '（判定：消極的だった側の負け）';
-  if (a.dealt !== b.dealt) return a.dealt > b.dealt ? 0 : 1;
-  if (a.moved !== b.moved) return a.moved > b.moved ? 0 : 1;
-  note = '（完全に互角のため抽選）';
-  return Math.random() < .5 ? 0 : 1;
+  if (a.alive !== b.alive) return a.alive ? 0 : 1;
+  // 同じフレームに倒れた場合：与ダメージ、移動距離、抽選の順で1台がHP1で生き残る
+  const w = a.dealt !== b.dealt ? (a.dealt > b.dealt ? 0 : 1) : a.moved !== b.moved ? (a.moved > b.moved ? 0 : 1) : Math.random() < .5 ? 0 : 1;
+  tanks[w].hp = 1; tanks[w].alive = true; draw();
+  return w;
 }
 
 let human = false, keys = {}, mouse = {x:450,y:300}, down = 0, release = null;
@@ -346,7 +348,7 @@ addEventListener('keyup', e => {
 addEventListener('blur', () => { keys = {}; down = 0; });
 
 async function match(codes, id) {
-  setup(); now = 0; note = '';
+  setup(); now = 0; over = false;
   const ws = [0,1].map(i => human && !i ? humanRunner() : $('local').checked ? localRunner() : new Worker(url));
   try {
     const ready = await Promise.all(ws.map((w,i) => ask(w, {code:codes[i]}, 2000)));
@@ -365,7 +367,7 @@ async function match(codes, id) {
         now = t;
         const z = zone(t);
         tanks.forEach(p => {
-          if (p.x<z.x || p.y<z.y || p.x>z.x+z.w || p.y>z.y+z.h) { p.hp = Math.max(0, p.hp-.2); p.alive = p.hp>0; }
+          if (p.x<z.x || p.y<z.y || p.x>z.x+z.w || p.y>z.y+z.h) { p.hp = Math.max(0, p.hp-.2-Math.max(0,t-4200)/3000); p.alive = p.hp>0; }
         });
         if (!tanks[0].alive || !tanks[1].alive) { draw(); return judge(); }
       }
@@ -375,7 +377,7 @@ async function match(codes, id) {
     }
     draw();
     return judge();
-  } finally { ws.forEach(w => w.terminate()); if (id === run) { human = false; draw(); } }
+  } finally { ws.forEach(w => w.terminate()); if (id === run) { human = false; over = true; draw(); } }
 }
 
 async function series(n, me = false) {
@@ -395,13 +397,13 @@ async function series(n, me = false) {
     const r = await match(codes, id);
     if (id !== run) return;
     score[r]++;
-    streak = r === 2 ? streak+1 : 0;
-    $('info').textContent = `${i+1}/${n}試合　赤 ${score[0]}勝　青 ${score[1]}勝　引き分け ${score[2]}${note}${streak === 2 ? '　次は必ず決着' : ''}`;
+    $('info').textContent = `${i+1}/${n}試合　赤 ${score[0]}勝　青 ${score[1]}勝　${score[2] ? '無効 '+score[2] : ''}`;
     await new Promise(res => setTimeout(res, 600));
   }
 }
 $('one').onclick = () => series(1);
 $('ten').onclick = () => series(10);
+$('pov').onchange = () => draw();
 $('stop').onclick = () => { run++; human = false; draw(); };
 $('play').onclick = () => { $('play').blur(); series(1, true); };
 document.body.classList.toggle('dark', dark);
